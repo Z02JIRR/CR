@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jours avant le 31 décembre</title>
+    <!-- Chargement de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chargement de la police Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        // Configuration de Tailwind pour utiliser la police Inter par défaut
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+</head>
+<body class="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 sm:p-6 transition-colors duration-300 font-sans antialiased">
+
+    <!-- Carte principale centrée -->
+    <main class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-slate-200/60 dark:shadow-black/40 border border-slate-100 dark:border-slate-800 p-8 sm:p-10 text-center transition-all duration-300">
+        
+        <!-- En-tête : Badge année et date du jour -->
+        <header class="mb-8">
+            <span id="year-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 mb-3">
+                Année en cours
+            </span>
+            <p id="current-date" class="text-sm sm:text-base text-slate-500 dark:text-slate-400 font-medium">
+                Chargement de la date...
+            </p>
+        </header>
+
+        <!-- Affichage principal du compte à rebours -->
+        <section class="my-8" aria-live="polite">
+            <div id="countdown-container" class="flex flex-col items-center justify-center">
+                <span id="days-count" class="text-7xl sm:text-8xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-none tabular-nums">
+                    --
+                </span>
+                <p id="days-label" class="mt-4 text-lg sm:text-xl font-medium text-slate-600 dark:text-slate-300">
+                    jours avant le 31 décembre
+                </p>
+            </div>
+        </section>
+
+        <!-- Barre de progression de l'année -->
+        <section class="mt-10 pt-8 border-t border-slate-100 dark:border-slate-800 text-left">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-medium mb-2.5">
+                <span class="text-slate-500 dark:text-slate-400">Progression de l'année</span>
+                <span id="progress-percent" class="text-indigo-600 dark:text-indigo-400 font-semibold tabular-nums">0 %</span>
+            </div>
+            
+            <!-- Piste de la barre de progression -->
+            <div class="w-full h-3 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-container">
+                <div id="progress-bar" class="h-full bg-indigo-600 dark:bg-indigo-500 rounded-full transition-all duration-700 ease-out" style="width: 0%;"></div>
+            </div>
+
+            <div class="flex items-center justify-between mt-2.5 text-xs text-slate-400 dark:text-slate-500">
+                <span id="day-of-year">Jour -- / ---</span>
+                <span id="target-date">31 décembre</span>
+            </div>
+        </section>
+
+        <!-- Pied de page discret -->
+        <footer class="mt-8">
+            <p class="text-xs text-slate-400 dark:text-slate-600">
+                Mise à jour automatique à minuit
+            </p>
+        </footer>
+    </main>
+
+    <script>
+        /**
+         * Met en majuscule la première lettre d'une chaîne de caractères.
+         * @param {string} str - La chaîne à formater.
+         * @returns {string}
+         */
+        function capitalizeFirstLetter(str) {
+            if (!str) return '';
+            return str.charAt(0).toUpperCase() + str.slice(1);
+        }
+
+        /**
+         * Vérifie si une année est bissextile.
+         * @param {number} year - L'année à tester.
+         * @returns {boolean}
+         */
+        function isLeapYear(year) {
+            return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+        }
+
+        /**
+         * Calcule les données temporelles et met à jour l'interface utilisateur.
+         */
+        function updateCountdown() {
+            try {
+                const now = new Date();
+                const currentYear = now.getFullYear();
+
+                // Création des dates à minuit (heure locale) pour obtenir un nombre entier de jours exact
+                const todayMidnight = new Date(currentYear, now.getMonth(), now.getDate());
+                const dec31Midnight = new Date(currentYear, 11, 31); // Mois 11 = Décembre
+                const jan1Midnight = new Date(currentYear, 0, 1);    // Mois 0 = Janvier
+
+                const msPerDay = 1000 * 60 * 60 * 24;
+
+                // Nombre de jours restants avant le 31 décembre
+                const daysRemaining = Math.round((dec31Midnight - todayMidnight) / msPerDay);
+
+                // Calcul de la progression de l'année
+                const totalDaysInYear = isLeapYear(currentYear) ? 366 : 365;
+                const dayOfYear = Math.round((todayMidnight - jan1Midnight) / msPerDay) + 1;
+                const yearProgress = (dayOfYear / totalDaysInYear) * 100;
+
+                // Formatage de la date du jour en français
+                const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                });
+                const formattedDate = capitalizeFirstLetter(dateFormatter.format(now));
+
+                // Formatage du pourcentage en français (virgule décimale)
+                const formattedPercent = yearProgress.toLocaleString('fr-FR', {
+                    minimumFractionDigits: 1,
+                    maximumFractionDigits: 1
+                }) + ' %';
+
+                // Récupération des éléments du DOM
+                const yearBadgeEl = document.getElementById('year-badge');
+                const currentDateEl = document.getElementById('current-date');
+                const daysCountEl = document.getElementById('days-count');
+                const daysLabelEl = document.getElementById('days-label');
+                const progressPercentEl = document.getElementById('progress-percent');
+                const progressBarEl = document.getElementById('progress-bar');
+                const progressBarContainerEl = document.getElementById('progress-bar-container');
+                const dayOfYearEl = document.getElementById('day-of-year');
+                const targetDateEl = document.getElementById('target-date');
+
+                // Mise à jour des textes d'en-tête
+                yearBadgeEl.textContent = `Année ${currentYear}`;
+                currentDateEl.textContent = formattedDate;
+                targetDateEl.textContent = `31 décembre ${currentYear}`;
+
+                // Gestion de l'affichage selon le nombre de jours restants
+                if (daysRemaining === 0) {
+                    daysCountEl.textContent = '0';
+                    daysCountEl.classList.add('text-indigo-600', 'dark:text-indigo-400');
+                    daysLabelEl.textContent = "C'est aujourd'hui le 31 décembre !";
+                } else if (daysRemaining === 1) {
+                    daysCountEl.textContent = '1';
+                    daysCountEl.classList.remove('text-indigo-600', 'dark:text-indigo-400');
+                    daysLabelEl.textContent = 'jour restant avant le 31 décembre';
+                } else {
+                    daysCountEl.textContent = daysRemaining.toString();
+                    daysCountEl.classList.remove('text-indigo-600', 'dark:text-indigo-400');
+                    daysLabelEl.textContent = 'jours restants avant le 31 décembre';
+                }
+
+                // Mise à jour de la barre de progression
+                progressPercentEl.textContent = formattedPercent;
+                progressBarEl.style.width = `${Math.min(100, Math.max(0, yearProgress)).toFixed(2)}%`;
+                progressBarContainerEl.setAttribute('aria-valuenow', Math.round(yearProgress));
+                dayOfYearEl.textContent = `Jour ${dayOfYear} sur ${totalDaysInYear}`;
+
+            } catch (error) {
+                console.error('Erreur lors du calcul du compte à rebours :', error);
+            }
+        }
+
+        /**
+         * Programme la prochaine mise à jour automatique exactement à minuit.
+         */
+        function scheduleMidnightUpdate() {
+            const now = new Date();
+            // Prochain minuit + 50 ms de marge pour être sûr de basculer au jour suivant
+            const nextMidnight = new Date(
+                now.getFullYear(),
+                now.getMonth(),
+                now.getDate() + 1,
+                0, 0, 0, 50
+            );
+            const msUntilMidnight = nextMidnight - now;
+
+            setTimeout(() => {
+                updateCountdown();
+                scheduleMidnightUpdate();
+            }, msUntilMidnight);
+        }
+
+        // Initialisation au chargement de la page
+        document.addEventListener('DOMContentLoaded', () => {
+            updateCountdown();
+            scheduleMidnightUpdate();
+        });
+    </script>
+</body>
+</html>
