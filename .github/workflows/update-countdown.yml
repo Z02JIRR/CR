@@ -1,0 +1,65 @@
+name: Mise à jour quotidienne de la préview
+
+on:
+  schedule:
+    # Exécution à 00h01 heure de Paris (gère automatiquement heure d'été et d'hiver)
+    - cron: '1 22 * * *'
+    - cron: '1 23 * * *'
+  # Permet de lancer la mise à jour manuellement depuis l'onglet Actions
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-og:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v4
+
+      - name: Calcul et injection dans index.html
+        run: |
+          python3 - << 'EOF'
+          import re
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          today = datetime.now(ZoneInfo("Europe/Paris")).date()
+          year = today.year
+          dec31 = today.replace(month=12, day=31)
+          jan1 = today.replace(month=1, day=1)
+
+          days_remaining = (dec31 - today).days
+          total_days = 366 if (year % 4 == 0 and year % 100 != 0) or (year % 400 == 0) else 365
+          day_of_year = (today - jan1).days + 1
+          progress = f"{(day_of_year / total_days) * 100:.1f}".replace(".", ",")
+
+          if days_remaining == 0:
+              og_title = "0 jour — C'est aujourd'hui le 31 décembre !"
+          elif days_remaining == 1:
+              og_title = f"Plus qu'1 jour avant le 31 décembre {year}"
+          else:
+              og_title = f"Plus que {days_remaining} jours avant le 31 décembre {year}"
+
+          og_desc = f"Progression de l'année : {progress} % (Jour {day_of_year} sur {total_days})."
+
+          with open("index.html", "r", encoding="utf-8") as f:
+              html = f.read()
+
+          html = re.sub(r"<title>.*?</title>", f"<title>{og_title}</title>", html)
+          html = re.sub(r'<meta property="og:title" content=".*?">', f'<meta property="og:title" content="{og_title}">', html)
+          html = re.sub(r'<meta property="og:description" content=".*?">', f'<meta property="og:description" content="{og_desc}">', html)
+          html = re.sub(r'(<span id="days-count"[^>]*>)\s*.*?\s*(</span>)', rf'\g<1>{days_remaining}\g<2>', html)
+
+          with open("index.html", "w", encoding="utf-8") as f:
+              f.write(html)
+          EOF
+
+      - name: Sauvegarde si la date a changé
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --staged --quiet || git commit -m "Mise à jour automatique du compte à rebours"
+          git push
